@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>ระบบคำนวณ CO₂ ที่ลดได้</title>
+  <style>
+    body {
+      font-family: 'Sarabun', sans-serif;
+      background: linear-gradient(to right, #e8f5e9, #e0f7fa);
+      padding: 30px;
+      position: relative;
+    }
+    h1 {
+      text-align: center;
+      color: #2e7d32;
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #ffffff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      margin-top: 20px;
+    }
+    th, td {
+      padding: 12px;
+      text-align: center;
+      border-bottom: 1px solid #ddd;
+    }
+    th {
+      background-color: #43a047;
+      color: white;
+      font-size: 16px;
+    }
+    tfoot td {
+      font-weight: bold;
+      font-size: 16px;
+      background-color: #c8e6c9;
+      color: #1b5e20;
+      border-top: 2px solid #81c784;
+    }
+    input[type="number"] {
+      width: 80px;
+      padding: 6px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    .button-group {
+      text-align: center;
+      margin-top: 25px;
+    }
+    button {
+      padding: 12px 30px;
+      font-size: 16px;
+      margin: 0 10px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+    #calculateBtn {
+      background-color: #388e3c;
+      color: white;
+    }
+    #calculateBtn:hover {
+      background-color: #2e7d32;
+    }
+    #resetBtn {
+      background-color: #e53935;
+      color: white;
+    }
+    #resetBtn:hover {
+      background-color: #c62828;
+    }
+    .credit {
+      font-size: 12px;
+      color: #555;
+      text-align: right;
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+  <h1>ระบบคำนวณปริมาณ CO₂ ที่ลดได้ (kgCO₂e/เดือน)</h1>
+
+  <table id="co2Table">
+    <thead>
+      <tr>
+        <th>หมวดกิจกรรม</th>
+        <th>หน่วย</th>
+        <th>ก่อน</th>
+        <th>หลัง</th>
+        <th>ผลต่าง</th>
+        <th>EF (จาก อบก.)</th>
+        <th>CO₂ ที่ลดได้</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr data-type="ลด" data-activity="ไฟฟ้า">
+        <td>การใช้พลังงานไฟฟ้า</td>
+        <td>kWh</td>
+        <td><input type="number"></td>
+        <td><input type="number"></td>
+        <td class="diff"></td>
+        <td class="ef"></td>
+        <td class="result"></td>
+      </tr>
+      <tr data-type="เพิ่ม" data-activity="พลังงานทดแทน">
+        <td>การใช้พลังงานทดแทน</td>
+        <td>kWh</td>
+        <td><input type="number"></td>
+        <td><input type="number"></td>
+        <td class="diff"></td>
+        <td class="ef"></td>
+        <td class="result"></td>
+      </tr>
+      <tr data-type="เพิ่ม" data-activity="รีไซเคิล">
+        <td>ขยะรีไซเคิล</td>
+        <td>kg</td>
+        <td><input type="number"></td>
+        <td><input type="number"></td>
+        <td class="diff"></td>
+        <td class="ef"></td>
+        <td class="result"></td>
+      </tr>
+      <tr data-type="เพิ่ม" data-activity="อินทรีย์">
+        <td>ขยะอินทรีย์</td>
+        <td>kg</td>
+        <td><input type="number"></td>
+        <td><input type="number"></td>
+        <td class="diff"></td>
+        <td class="ef"></td>
+        <td class="result"></td>
+      </tr>
+      <tr data-type="เพิ่ม" data-activity="พื้นที่สีเขียว">
+        <td>พื้นที่สีเขียวแนวตั้ง</td>
+        <td>m²</td>
+        <td><input type="number"></td>
+        <td><input type="number"></td>
+        <td class="diff"></td>
+        <td class="ef"></td>
+        <td class="result"></td>
+      </tr>
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="6">รวมโดยประมาณ (ปริมาณที่ลด/ดูดซับ (kgCO₂e/เดือน))</td>
+        <td id="total"></td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="button-group">
+    <button id="calculateBtn" onclick="calculate()">คำนวณ</button>
+    <button id="resetBtn" onclick="resetForm()">ล้างข้อมูล</button>
+  </div>
+
+  <div class="credit">ออกแบบโดย ผศ.ดร.นพนันต์ เมืองเหนือ และคณะ</div>
+
+  <script>
+    const efValues = {
+      "ไฟฟ้า": 0.537,
+      "พลังงานทดแทน": -0.6,
+      "รีไซเคิล": -0.75,
+      "อินทรีย์": 0.45,
+      "พื้นที่สีเขียว": 0.1
+    };
+
+    function calculate() {
+      const rows = document.querySelectorAll("#co2Table tbody tr");
+      let total = 0;
+      rows.forEach(row => {
+        const type = row.getAttribute("data-type");
+        const activity = row.getAttribute("data-activity");
+        const before = parseFloat(row.cells[2].querySelector("input").value) || 0;
+        const after = parseFloat(row.cells[3].querySelector("input").value) || 0;
+        const ef = efValues[activity];
+        row.cells[5].textContent = ef.toFixed(3);
+
+        let diff = type === "ลด" ? before - after : after - before;
+        diff = diff < 0 ? 0 : diff;
+
+        const result = diff * ef;
+        row.cells[4].textContent = diff.toFixed(2);
+        row.cells[6].textContent = result.toFixed(2);
+        total += result;
+      });
+      document.getElementById("total").textContent = total.toFixed(2);
+    }
+
+    function resetForm() {
+      const inputs = document.querySelectorAll("input[type='number']");
+      inputs.forEach(input => input.value = "");
+      const cells = document.querySelectorAll(".diff, .ef, .result");
+      cells.forEach(cell => cell.textContent = "");
+      document.getElementById("total").textContent = "";
+    }
+  </script>
+</body>
+</html>
